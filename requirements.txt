@@ -1,0 +1,11 @@
+openai
+qdrant-client>=1.10,<2
+sentence-transformers
+fastembed
+numpy
+pandas
+tabulate
+pytest
+python-dotenv
+
+httpx

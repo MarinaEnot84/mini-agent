@@ -1,0 +1,11 @@
+services:
+  qdrant:
+    image: qdrant/qdrant:latest
+    ports:
+      - "6335:6333"   # REST
+      - "6336:6334"   # gRPC
+    volumes:
+      - mini_agent_qdrant:/qdrant/storage
+
+volumes:
+  mini_agent_qdrant:
