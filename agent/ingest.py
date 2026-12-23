@@ -17,6 +17,18 @@ CHUNK_SIZE = 600
 CHUNK_OVERLAP = 80
 
 
+def _word_overlap(text: str, overlap: int) -> str:
+    """Последние overlap символов текста, обрезанные по границе слова.
+    Нужно, чтобы overlap не резал слово пополам (sandbox -> box)."""
+    if len(text) <= overlap:
+        return text
+    tail = text[-overlap:]
+    for i, ch in enumerate(tail):
+        if ch.isspace():
+            return tail[i + 1:].lstrip()
+    return tail
+
+
 def chunk_text(text: str, chunk_size: int = CHUNK_SIZE, overlap: int = CHUNK_OVERLAP) -> list[str]:
     paragraphs = [p.strip() for p in re.split(r"\n\s*\n", text) if p.strip()]
     chunks: list[str] = []
@@ -47,7 +59,8 @@ def chunk_text(text: str, chunk_size: int = CHUNK_SIZE, overlap: int = CHUNK_OVE
     if overlap and len(chunks) > 1:
         overlapped = [chunks[0]]
         for i in range(1, len(chunks)):
-            overlapped.append((chunks[i - 1][-overlap:] + " " + chunks[i]).strip())
+            ov = _word_overlap(chunks[i - 1], overlap)
+            overlapped.append((ov + " " + chunks[i]).strip() if ov else chunks[i])
         return overlapped
     return chunks
 

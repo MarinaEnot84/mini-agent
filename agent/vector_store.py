@@ -49,10 +49,6 @@ def _sparse_model():
     from fastembed import SparseTextEmbedding
     return SparseTextEmbedding(model_name=SPARSE_MODEL)
 
-def _to_list(x):
-    """tolist() для numpy-массива, list() для обычного списка."""
-    return x.tolist() if hasattr(x, "tolist") else list(x)
-
 
 def encode_dense(texts: list[str]) -> np.ndarray:
     vecs = _dense_model().encode(
@@ -132,8 +128,8 @@ def upsert_chunks(
                 vector={
                     "dense": dense_vectors[i],
                     "sparse": SparseVector(
-                        indices=_to_list(sv.indices),
-                        values=_to_list(sv.values),
+                        indices=sv.indices.tolist(),
+                        values=sv.values.tolist(),
                     ),
                 },
                 payload=metadatas[i],
@@ -185,8 +181,8 @@ def search_docs(
                     Prefetch(query=dense, using="dense", limit=top_k * 4, filter=qfilter),
                     Prefetch(
                         query=SparseVector(
-                            indices=_to_list(sparse.indices),
-                            values=_to_list(sparse.values),
+                            indices=sparse.indices.tolist(),
+                            values=sparse.values.tolist(),
                         ),
                         using="sparse",
                         limit=top_k * 4,

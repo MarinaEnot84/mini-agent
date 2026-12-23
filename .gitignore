@@ -1,11 +1,9 @@
-*.egg-info/
-
+.env
 .venv/
-node_modules/
 __pycache__/
 *.pyc
 .pytest_cache/
-dist/
-build/
-.env
 last_trace.json
+mini_agent.db
+*.csv
+*.egg-info/

@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 
 from agent.llm import chat
 from agent.tools import TOOLS
+from agent.memory import search_history
 
 MAX_ITERATIONS = 8
 
@@ -39,8 +40,6 @@ class Trace:
 
 
 def _coerce_args(name: str, args: dict) -> dict:
-    """Приводит аргументы tool-вызова к правильным типам.
-    Модель может вернуть '1' вместо 1 или 'true' вместо True."""
     if not isinstance(args, dict):
         return {}
     if name == "search_docs":
@@ -55,13 +54,29 @@ def _coerce_args(name: str, args: dict) -> dict:
     return args
 
 
-async def run_agent(question: str) -> Trace:
+async def run_agent(question: str, history: list[dict] | None = None) -> Trace:
     trace = Trace(question=question)
     t0 = time.time()
-    messages: list[dict] = [
-        {"role": "system", "content": SYSTEM},
-        {"role": "user", "content": question},
-    ]
+
+    messages: list[dict] = [{"role": "system", "content": SYSTEM}]
+    if history:
+        messages.extend(history)
+    messages.append({"role": "user", "content": question})
+
+    if history and any(m.get("role") == "user" for m in history):
+        try:
+            session_msgs = [m for m in history if m.get("role") in ("user", "assistant")]
+            if session_msgs:
+                session_id = getattr(run_agent, "_session_id", None)
+                if session_id:
+                    hits = search_history(session_id, question, top_k=3)
+                    if hits:
+                        text = "\n".join(f"{h['role']}: {h['text']}" for h in hits)
+                        messages.append({"role": "system", "content": f"Релевантные фрагменты прошлого диалога:\n{text}"})
+        except Exception:
+            pass
+
+    messages.append({"role": "user", "content": question})
     schemas = [t["schema"] for t in TOOLS.values()]
 
     for it in range(1, MAX_ITERATIONS + 1):
@@ -73,7 +88,6 @@ async def run_agent(question: str) -> Trace:
             thought=msg.content if msg.tool_calls else None,
             latency_ms=int((time.time() - st) * 1000),
         )
-
         assistant_msg: dict = {"role": "assistant", "content": msg.content or ""}
         if msg.tool_calls:
             assistant_msg["tool_calls"] = [tc.model_dump() for tc in msg.tool_calls]
@@ -107,11 +121,7 @@ async def run_agent(question: str) -> Trace:
             step.args = args
             step.result = str(result)
             messages.append(
-                {
-                    "role": "tool",
-                    "tool_call_id": tc.id,
-                    "content": str(result),
-                }
+                {"role": "tool", "tool_call_id": tc.id, "content": str(result)}
             )
 
         trace.steps.append(step)
